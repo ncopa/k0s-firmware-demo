@@ -39,6 +39,12 @@ EOF
 need "$PYTHON"
 write_default_metadata
 
+PIDFILE=${METADATA_DIR:-$ROOT/.demo/metadata}/metadata-serve.pid
+echo $$ > "$PIDFILE"
+
+# Clean up PID file on exit
+trap 'rm -f "$PIDFILE"' EXIT
+
 cat <<EOF
 Serving NoCloud metadata for the firmware boot demo
 
