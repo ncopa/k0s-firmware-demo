@@ -121,14 +121,19 @@ controller_ip() {
 
 wait_for_ssh() {
 	i=0
+	log "waiting for SSH on $CONTROLLER_USER@$CONTROLLER"
 	while [ "$i" -lt 60 ]; do
 		if "$MINIVM" ssh "$CONTROLLER_USER@$CONTROLLER" -o BatchMode=yes -o ConnectTimeout=5 -- true >/dev/null 2>&1; then
+			log "SSH is ready on $CONTROLLER_USER@$CONTROLLER"
 			return
 		fi
 		i=$((i + 1))
+		if [ $((i % 5)) -eq 0 ]; then
+			log "still waiting for SSH on $CONTROLLER_USER@$CONTROLLER ($((i * 2))s)"
+		fi
 		sleep 2
 	done
-	die "timed out waiting for SSH on $CONTROLLER"
+	die "timed out waiting for SSH on $CONTROLLER_USER@$CONTROLLER"
 }
 
 write_k0sctl_config() {
