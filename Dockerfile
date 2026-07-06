@@ -1,5 +1,6 @@
 FROM alpine:3.24.1 AS build
 ARG K0S_BIN=cache/k0s
+ARG KERNEL_CMDLINE="console=ttyAMA0 rdinit=/sbin/init panic=-1"
 
 RUN apk add --no-cache \
 	linux-virt pigz ukify systemd-efistub openrc zstd
@@ -46,7 +47,7 @@ RUN cd /initramfs && find . -print0 \
 RUN ukify build \
 	--linux=/boot/vmlinuz-virt \
 	--initrd=/initramfs.cpio.zstd \
-	--cmdline="console=ttyAMA0 rdinit=/sbin/init panic=-1" \
+	--cmdline="$KERNEL_CMDLINE" \
 	--output=/k0s-fw.efi
 
 FROM scratch AS artifacts

@@ -44,7 +44,7 @@ Expected signal:
 - kernel cmdline includes console=ttyAMA0
 - OpenRC starts from initramfs
 - login prompt appears on /dev/ttyAMA0
-- tiny-cloud currently reports empty/unknown metadata; CIDATA comes next
+- with metadata server: tiny-cloud sees NoCloud data from 10.0.2.2
 
 EOF
 
