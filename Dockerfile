@@ -15,7 +15,11 @@ RUN apk add --root /initramfs \
 
 RUN cp -ra /lib/modules /initramfs/lib/
 
-RUN sed -i -e 's/^#ttyS0/ttyS0/' /initramfs/etc/inittab
+RUN if grep -q '^#ttyAMA0' /initramfs/etc/inittab; then \
+		sed -i -e 's/^#ttyAMA0/ttyAMA0/' /initramfs/etc/inittab; \
+	else \
+		printf '%s\n' 'ttyAMA0::respawn:/sbin/getty -L ttyAMA0 115200 vt100' >> /initramfs/etc/inittab; \
+	fi
 RUN cp /etc/apk/repositories /initramfs/etc/apk/
 
 COPY ${K0S_BIN} /k0s
@@ -42,7 +46,7 @@ RUN cd /initramfs && find . -print0 \
 RUN ukify build \
 	--linux=/boot/vmlinuz-virt \
 	--initrd=/initramfs.cpio.zstd \
-	--cmdline="console=ttyS0 rdinit=/sbin/init panic=-1" \
+	--cmdline="console=ttyAMA0 rdinit=/sbin/init panic=-1" \
 	--output=/k0s-fw.efi
 
 FROM scratch AS artifacts
