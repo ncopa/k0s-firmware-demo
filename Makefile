@@ -6,7 +6,7 @@ K0S_URL ?= https://github.com/k0sproject/k0s/releases/download/$(K0S_VERSION)/k0
 K0S_BIN ?= cache/k0s
 
 .DELETE_ON_ERROR:
-.PHONY: firmware cache cache-alpine cache-k0s demo-up demo-down clean clean-all
+.PHONY: firmware cache cache-alpine cache-k0s fw-run demo-up demo-down clean clean-all
 
 firmware: k0s-fw.efi
 
@@ -30,6 +30,9 @@ $(K0S_BIN):
 k0s-fw.efi: Dockerfile $(K0S_BIN)
 	docker build --build-arg K0S_BIN="$(K0S_BIN)" -t k0s-uki:build .
 	id=$$(docker create k0s-uki:build /bin/sh); docker cp $$id:/$@ $@; docker rm $$id
+
+fw-run: firmware
+	./scripts/fw-run.sh
 
 demo-up: firmware cache-alpine cache-k0s
 	./scripts/demo-up.sh

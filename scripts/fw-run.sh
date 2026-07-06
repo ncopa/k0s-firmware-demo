@@ -1,0 +1,59 @@
+#!/bin/sh
+
+set -eu
+
+PROG=${0##*/}
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+QEMU=${QEMU:-qemu-system-aarch64}
+EFI=${EFI:-/opt/homebrew/share/qemu/edk2-aarch64-code.fd}
+FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
+RUN_DIR=${RUN_DIR:-$ROOT/.demo/fw-test}
+ESP_DIR=${ESP_DIR:-$RUN_DIR/esp}
+MEMORY=${MEMORY:-2048}
+
+die() {
+	printf '%s: %s\n' "$PROG" "$*" >&2
+	exit 1
+}
+
+need() {
+	command -v "$1" >/dev/null 2>&1 || die "$1 is required"
+}
+
+need "$QEMU"
+[ -f "$EFI" ] || die "UEFI firmware not found: $EFI"
+[ -f "$FIRMWARE" ] || die "firmware image not found: $FIRMWARE; run 'make firmware'"
+
+mkdir -p "$ESP_DIR/EFI/BOOT"
+cp "$FIRMWARE" "$ESP_DIR/EFI/BOOT/BOOTAA64.EFI"
+
+cat <<EOF
+Firmware boot test: Kubernetes worker as a boot artifact
+
+This is not installing an OS. QEMU is booting a UKI from a temporary EFI
+system partition, with the initramfs acting as the runtime filesystem.
+
+UKI:      $FIRMWARE
+ESP:      $ESP_DIR
+Machine:  $QEMU -machine virt
+Console:  ttyAMA0 on this terminal
+Exit:     Ctrl-A X
+
+Expected signal:
+- kernel cmdline includes console=ttyAMA0
+- OpenRC starts from initramfs
+- login prompt appears on /dev/ttyAMA0
+- tiny-cloud currently reports empty/unknown metadata; CIDATA comes next
+
+EOF
+
+exec "$QEMU" \
+	-accel hvf \
+	-machine virt \
+	-cpu host \
+	-m "$MEMORY" \
+	-bios "$EFI" \
+	-nographic \
+	-serial mon:stdio \
+	-drive "if=virtio,format=raw,file=fat:rw:$ESP_DIR"
