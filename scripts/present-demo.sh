@@ -5,7 +5,8 @@ set -eu
 PROG=${0##*/}
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
-KUBECONFIG=${KUBECONFIG:-$ROOT/.demo/kubeconfig}
+DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
+KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
 KUBECONFIG_DISPLAY=${KUBECONFIG_DISPLAY:-.demo/kubeconfig}
 FIRMWARE_DISPLAY=${FIRMWARE_DISPLAY:-k0s-fw.efi}
@@ -82,5 +83,23 @@ section "3. Boot the firmware image" \
 printf '%sWhen the login prompt appears, exit QEMU with Ctrl-A X.%s\n' "$dim" "$reset"
 pause
 show_cmd make fw-run
+
+# Start metadata server if not already running
+METADATA_PID="$DEMO_DIR/metadata-serve.pid"
+if [ ! -s "$METADATA_PID" ] || ! kill -0 "$(cat "$METADATA_PID")" 2>/dev/null; then
+	LOGFILE="$DEMO_DIR/metadata-serve.log"
+	(cd "$ROOT" && nohup ./scripts/metadata-serve.sh > "$LOGFILE" 2>&1 &)
+	echo $! > "$METADATA_PID"
+	sleep 1
+fi
+
 cd "$ROOT"
-exec ./scripts/fw-run.sh
+show_cmd "Starting worker boot (Ctrl-A X to exit, then we'll check if it joined the cluster)"
+./scripts/fw-run.sh
+
+# After QEMU exits, show whether the worker appeared in the cluster
+echo ""
+section "4. Verify: the worker joined the cluster" \
+	"After exiting QEMU, let's check if the new node appeared."
+show_cmd kubectl get nodes -o wide
+kubectl get nodes -o wide --kubeconfig "$KUBECONFIG"
