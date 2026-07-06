@@ -18,6 +18,7 @@ CONTROLLER_IMAGE_URL=${CONTROLLER_IMAGE_URL:-file://$CONTROLLER_IMAGE}
 DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
 CONTROLLER_USER_DATA=${CONTROLLER_USER_DATA:-$DEMO_DIR/controller.user-data.yaml}
 K0SCTL_CONFIG=${K0SCTL_CONFIG:-$DEMO_DIR/k0sctl.yaml}
+KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
 SOCKET_VMNET_GATEWAY=${SOCKET_VMNET_GATEWAY:-192.168.105.1}
 
@@ -157,6 +158,11 @@ provision_controller() {
 	"$K0SCTL" apply --config "$K0SCTL_CONFIG"
 }
 
+write_kubeconfig() {
+	log "writing $KUBECONFIG"
+	"$K0SCTL" kubeconfig --config "$K0SCTL_CONFIG" > "$KUBECONFIG"
+}
+
 need "$MINIVM"
 ensure_demo_key
 ensure_user_data
@@ -167,6 +173,8 @@ fi
 start_controller
 wait_for_ssh
 provision_controller
+write_kubeconfig
 
 log "demo controller is ready"
 log "controller ip: $(controller_ip)"
+log "export KUBECONFIG=$KUBECONFIG"
