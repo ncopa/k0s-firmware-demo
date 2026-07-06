@@ -2,7 +2,7 @@ ALPINE_CONTROLLER_IMAGE_URL ?= https://dl-cdn.alpinelinux.org/alpine/latest-stab
 ALPINE_CONTROLLER_IMAGE ?= cache/alpine-controller.vhd
 
 .DELETE_ON_ERROR:
-.PHONY: firmware cache cache-alpine demo-up demo-down clean
+.PHONY: firmware cache cache-alpine demo-up demo-down clean clean-all
 
 firmware: k0s-fw.efi
 
@@ -27,3 +27,6 @@ demo-down:
 
 clean:
 	rm -f k0s-fw.efi
+
+clean-all: clean
+	rm -rf cache .demo
