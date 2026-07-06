@@ -1,7 +1,8 @@
 FROM alpine:3.24.1 AS build
+ARG K0S_BIN=cache/k0s
 
 RUN apk add --no-cache \
-	curl linux-virt pigz ukify systemd-efistub openrc zstd
+	linux-virt pigz ukify systemd-efistub openrc zstd
 
 RUN apk add --root /initramfs \
 	--initdb \
@@ -17,8 +18,8 @@ RUN cp -ra /lib/modules /initramfs/lib/
 RUN sed -i -e 's/^#ttyS0/ttyS0/' /initramfs/etc/inittab
 RUN cp /etc/apk/repositories /initramfs/etc/apk/
 
-RUN curl https://get.k0s.sh | sh
-RUN cp /usr/local/bin/k0s /initramfs/usr/local/bin/
+COPY ${K0S_BIN} /k0s
+RUN install -D -m 0755 /k0s /initramfs/usr/local/bin/k0s
 
 RUN chroot /initramfs /sbin/rc-update add devfs sysinit \
 	&& chroot /initramfs /sbin/rc-update add dmesg sysinit \
