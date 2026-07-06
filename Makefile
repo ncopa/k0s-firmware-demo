@@ -31,7 +31,7 @@ k0s-fw.efi: Dockerfile $(K0S_BIN)
 	docker build --build-arg K0S_BIN="$(K0S_BIN)" -t k0s-uki:build .
 	id=$$(docker create k0s-uki:build /bin/sh); docker cp $$id:/$@ $@; docker rm $$id
 
-demo-up: firmware cache-alpine
+demo-up: firmware cache-alpine cache-k0s
 	./scripts/demo-up.sh
 
 demo-down:

@@ -20,6 +20,7 @@ CONTROLLER_USER_DATA=${CONTROLLER_USER_DATA:-$DEMO_DIR/controller.user-data.yaml
 K0SCTL_CONFIG=${K0SCTL_CONFIG:-$DEMO_DIR/k0sctl.yaml}
 KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 K0SCTL_HOME=${K0SCTL_HOME:-$DEMO_DIR}
+K0S_BIN=${K0S_BIN:-$ROOT/cache/k0s}
 SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
 SSH_KNOWN_HOSTS=${SSH_KNOWN_HOSTS:-$DEMO_DIR/.ssh/known_hosts}
 SOCKET_VMNET_GATEWAY=${SOCKET_VMNET_GATEWAY:-192.168.105.1}
@@ -158,6 +159,8 @@ metadata:
 spec:
   hosts:
     - role: controller
+      uploadBinary: true
+      k0sBinaryPath: $K0S_BIN
       ssh:
         address: $ip
         user: $CONTROLLER_USER
@@ -169,6 +172,7 @@ EOF
 provision_controller() {
 	need "$K0SCTL"
 	[ -f "$SSH_KEY" ] || die "SSH key not found: $SSH_KEY"
+	[ -x "$K0S_BIN" ] || die "k0s binary not found or not executable: $K0S_BIN; run 'make cache-k0s'"
 	ip=$(controller_ip)
 	write_k0sctl_config "$ip"
 	write_known_hosts "$ip"
