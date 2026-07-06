@@ -1,0 +1,148 @@
+#!/bin/sh
+
+set -eu
+
+PROG=${0##*/}
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+MINIVM=${MINIVM:-minivm}
+K0SCTL=${K0SCTL:-k0sctl}
+
+CONTROLLER=${CONTROLLER:-k0s-controller}
+CONTROLLER_MEMORY=${CONTROLLER_MEMORY:-4G}
+CONTROLLER_DISK_SIZE=${CONTROLLER_DISK_SIZE:-8G}
+CONTROLLER_IMAGE_URL=${CONTROLLER_IMAGE_URL:-https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/cloud/aws_alpine-3.24.1-aarch64-uefi-tiny-r0.vhd}
+
+DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
+CONTROLLER_USER_DATA=${CONTROLLER_USER_DATA:-$DEMO_DIR/controller.user-data.yaml}
+K0SCTL_CONFIG=${K0SCTL_CONFIG:-$DEMO_DIR/k0sctl.yaml}
+SSH_KEY=${SSH_KEY:-$HOME/.ssh/id_ed25519}
+SOCKET_VMNET_GATEWAY=${SOCKET_VMNET_GATEWAY:-192.168.105.1}
+
+die() {
+	printf '%s: %s\n' "$PROG" "$*" >&2
+	exit 1
+}
+
+log() {
+	printf '%s\n' "$*"
+}
+
+have() {
+	command -v "$1" >/dev/null 2>&1
+}
+
+need() {
+	have "$1" || die "$1 is required"
+}
+
+instance_exists() {
+	"$MINIVM" show "$1" >/dev/null 2>&1
+}
+
+instance_running() {
+	"$MINIVM" list | awk -v name="$1" '$1 == name && $2 == "running" { found = 1 } END { exit !found }'
+}
+
+ensure_user_data() {
+	mkdir -p "$DEMO_DIR"
+	if [ -f "$CONTROLLER_USER_DATA" ]; then
+		log "using existing $CONTROLLER_USER_DATA"
+		return
+	fi
+	cat > "$CONTROLLER_USER_DATA" <<'EOF'
+#cloud-config
+ssh_authorized_keys:
+  - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBblcU1qMyXsRG1zDI0GfcfXk01O4p6bAlM3A6zHHxnM ncopa@Natanaels-MacBook-Pro.local'
+runcmd:
+  - sed -i -e 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /etc/default/grub
+  - update-grub
+EOF
+	log "created $CONTROLLER_USER_DATA"
+}
+
+ensure_socket_vmnet() {
+	if "$MINIVM" socket-vmnet-status 2>/dev/null | grep -q 'socket_vmnet running'; then
+		log "socket_vmnet is running"
+		return
+	fi
+	log "starting socket_vmnet"
+	sudo "$MINIVM" socket-vmnet-start --gateway="$SOCKET_VMNET_GATEWAY"
+}
+
+ensure_controller() {
+	if instance_exists "$CONTROLLER"; then
+		log "using existing $CONTROLLER"
+		return
+	fi
+	log "creating $CONTROLLER"
+	"$MINIVM" create "$CONTROLLER" \
+		image_url="$CONTROLLER_IMAGE_URL" \
+		disk_size="$CONTROLLER_DISK_SIZE" \
+		memory="$CONTROLLER_MEMORY" \
+		net=socket_vmnet \
+		user_data="$CONTROLLER_USER_DATA"
+}
+
+start_controller() {
+	if instance_running "$CONTROLLER"; then
+		log "$CONTROLLER is already running"
+		return
+	fi
+	log "starting $CONTROLLER"
+	"$MINIVM" start "$CONTROLLER"
+}
+
+controller_ip() {
+	"$MINIVM" ip "$CONTROLLER"
+}
+
+wait_for_ssh() {
+	i=0
+	while [ "$i" -lt 60 ]; do
+		if "$MINIVM" ssh "root@$CONTROLLER" -o BatchMode=yes -o ConnectTimeout=5 -- true >/dev/null 2>&1; then
+			return
+		fi
+		i=$((i + 1))
+		sleep 2
+	done
+	die "timed out waiting for SSH on $CONTROLLER"
+}
+
+write_k0sctl_config() {
+	ip=$1
+	cat > "$K0SCTL_CONFIG" <<EOF
+apiVersion: k0sctl.k0sproject.io/v1beta1
+kind: Cluster
+metadata:
+  name: k0s-firmware-demo
+spec:
+  hosts:
+    - role: controller
+      ssh:
+        address: $ip
+        user: root
+        keyPath: $SSH_KEY
+EOF
+	log "wrote $K0SCTL_CONFIG"
+}
+
+provision_controller() {
+	need "$K0SCTL"
+	[ -f "$SSH_KEY" ] || die "SSH key not found: $SSH_KEY"
+	ip=$(controller_ip)
+	write_k0sctl_config "$ip"
+	log "provisioning controller with k0sctl"
+	"$K0SCTL" apply --config "$K0SCTL_CONFIG"
+}
+
+need "$MINIVM"
+ensure_user_data
+ensure_socket_vmnet
+ensure_controller
+start_controller
+wait_for_ssh
+provision_controller
+
+log "demo controller is ready"
+log "controller ip: $(controller_ip)"
