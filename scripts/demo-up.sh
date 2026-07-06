@@ -9,6 +9,7 @@ MINIVM=${MINIVM:-minivm}
 K0SCTL=${K0SCTL:-k0sctl}
 
 CONTROLLER=${CONTROLLER:-k0s-controller}
+CONTROLLER_USER=${CONTROLLER_USER:-alpine}
 CONTROLLER_MEMORY=${CONTROLLER_MEMORY:-4G}
 CONTROLLER_DISK_SIZE=${CONTROLLER_DISK_SIZE:-8G}
 CONTROLLER_IMAGE=${CONTROLLER_IMAGE:-$ROOT/cache/alpine-controller.vhd}
@@ -17,7 +18,7 @@ CONTROLLER_IMAGE_URL=${CONTROLLER_IMAGE_URL:-file://$CONTROLLER_IMAGE}
 DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
 CONTROLLER_USER_DATA=${CONTROLLER_USER_DATA:-$DEMO_DIR/controller.user-data.yaml}
 K0SCTL_CONFIG=${K0SCTL_CONFIG:-$DEMO_DIR/k0sctl.yaml}
-SSH_KEY=${SSH_KEY:-$HOME/.ssh/id_ed25519}
+SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
 SOCKET_VMNET_GATEWAY=${SOCKET_VMNET_GATEWAY:-192.168.105.1}
 
 die() {
@@ -45,16 +46,34 @@ instance_running() {
 	"$MINIVM" list | awk -v name="$1" '$1 == name && $2 == "running" { found = 1 } END { exit !found }'
 }
 
-ensure_user_data() {
+ensure_demo_key() {
+	need ssh-keygen
 	mkdir -p "$DEMO_DIR"
+	if [ -f "$SSH_KEY" ]; then
+		log "using existing $SSH_KEY"
+		return
+	fi
+	log "creating $SSH_KEY"
+	ssh-keygen -t ed25519 -N '' -f "$SSH_KEY" -C k0s-firmware-demo >/dev/null
+}
+
+quote_yaml() {
+	printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g")"
+}
+
+ensure_user_data() {
 	if [ -f "$CONTROLLER_USER_DATA" ]; then
+		if ! grep -F -q -f "$SSH_KEY.pub" "$CONTROLLER_USER_DATA"; then
+			die "$CONTROLLER_USER_DATA exists but does not authorize $SSH_KEY.pub; remove it or set SSH_KEY to an authorized key"
+		fi
 		log "using existing $CONTROLLER_USER_DATA"
 		return
 	fi
-	cat > "$CONTROLLER_USER_DATA" <<'EOF'
+	pubkey=$(cat "$SSH_KEY.pub")
+	cat > "$CONTROLLER_USER_DATA" <<EOF
 #cloud-config
 ssh_authorized_keys:
-  - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBblcU1qMyXsRG1zDI0GfcfXk01O4p6bAlM3A6zHHxnM ncopa@Natanaels-MacBook-Pro.local'
+  - $(quote_yaml "$pubkey")
 runcmd:
   - sed -i -e 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /etc/default/grub
   - update-grub
@@ -82,6 +101,7 @@ ensure_controller() {
 		disk_size="$CONTROLLER_DISK_SIZE" \
 		memory="$CONTROLLER_MEMORY" \
 		net=socket_vmnet \
+		ssh_identity="$SSH_KEY" \
 		user_data="$CONTROLLER_USER_DATA"
 }
 
@@ -101,7 +121,7 @@ controller_ip() {
 wait_for_ssh() {
 	i=0
 	while [ "$i" -lt 60 ]; do
-		if "$MINIVM" ssh "root@$CONTROLLER" -o BatchMode=yes -o ConnectTimeout=5 -- true >/dev/null 2>&1; then
+		if "$MINIVM" ssh "$CONTROLLER_USER@$CONTROLLER" -o BatchMode=yes -o ConnectTimeout=5 -- true >/dev/null 2>&1; then
 			return
 		fi
 		i=$((i + 1))
@@ -122,7 +142,7 @@ spec:
     - role: controller
       ssh:
         address: $ip
-        user: root
+        user: $CONTROLLER_USER
         keyPath: $SSH_KEY
 EOF
 	log "wrote $K0SCTL_CONFIG"
@@ -138,9 +158,12 @@ provision_controller() {
 }
 
 need "$MINIVM"
+ensure_demo_key
 ensure_user_data
-ensure_socket_vmnet
 ensure_controller
+if ! instance_running "$CONTROLLER"; then
+	ensure_socket_vmnet
+fi
 start_controller
 wait_for_ssh
 provision_controller
