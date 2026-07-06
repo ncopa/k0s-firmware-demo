@@ -19,7 +19,9 @@ DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
 CONTROLLER_USER_DATA=${CONTROLLER_USER_DATA:-$DEMO_DIR/controller.user-data.yaml}
 K0SCTL_CONFIG=${K0SCTL_CONFIG:-$DEMO_DIR/k0sctl.yaml}
 KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
+K0SCTL_HOME=${K0SCTL_HOME:-$DEMO_DIR}
 SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
+SSH_KNOWN_HOSTS=${SSH_KNOWN_HOSTS:-$DEMO_DIR/.ssh/known_hosts}
 SOCKET_VMNET_GATEWAY=${SOCKET_VMNET_GATEWAY:-192.168.105.1}
 
 die() {
@@ -49,7 +51,7 @@ instance_running() {
 
 ensure_demo_key() {
 	need ssh-keygen
-	mkdir -p "$DEMO_DIR"
+	mkdir -p "$DEMO_DIR" "$DEMO_DIR/.ssh"
 	if [ -f "$SSH_KEY" ]; then
 		log "using existing $SSH_KEY"
 		return
@@ -123,7 +125,7 @@ wait_for_ssh() {
 	i=0
 	log "waiting for SSH on $CONTROLLER_USER@$CONTROLLER"
 	while [ "$i" -lt 60 ]; do
-		if "$MINIVM" ssh "$CONTROLLER_USER@$CONTROLLER" -o BatchMode=yes -o ConnectTimeout=5 -- true >/dev/null 2>&1; then
+		if "$MINIVM" ssh "$CONTROLLER_USER@$CONTROLLER" -o UserKnownHostsFile="$SSH_KNOWN_HOSTS" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -- true >/dev/null 2>&1; then
 			log "SSH is ready on $CONTROLLER_USER@$CONTROLLER"
 			return
 		fi
@@ -134,6 +136,16 @@ wait_for_ssh() {
 		sleep 2
 	done
 	die "timed out waiting for SSH on $CONTROLLER_USER@$CONTROLLER"
+}
+
+write_known_hosts() {
+	ip=$1
+	need ssh-keyscan
+	mkdir -p "$(dirname "$SSH_KNOWN_HOSTS")"
+	ssh-keygen -R "$ip" -f "$SSH_KNOWN_HOSTS" >/dev/null 2>&1 || true
+	ssh-keyscan -T 10 "$ip" > "$SSH_KNOWN_HOSTS.tmp" 2>/dev/null
+	mv "$SSH_KNOWN_HOSTS.tmp" "$SSH_KNOWN_HOSTS"
+	log "wrote $SSH_KNOWN_HOSTS"
 }
 
 write_k0sctl_config() {
@@ -159,13 +171,14 @@ provision_controller() {
 	[ -f "$SSH_KEY" ] || die "SSH key not found: $SSH_KEY"
 	ip=$(controller_ip)
 	write_k0sctl_config "$ip"
+	write_known_hosts "$ip"
 	log "provisioning controller with k0sctl"
-	"$K0SCTL" apply --config "$K0SCTL_CONFIG"
+	HOME="$K0SCTL_HOME" "$K0SCTL" apply --config "$K0SCTL_CONFIG"
 }
 
 write_kubeconfig() {
 	log "writing $KUBECONFIG"
-	"$K0SCTL" kubeconfig --config "$K0SCTL_CONFIG" > "$KUBECONFIG"
+	HOME="$K0SCTL_HOME" "$K0SCTL" kubeconfig --config "$K0SCTL_CONFIG" > "$KUBECONFIG"
 }
 
 need "$MINIVM"
