@@ -27,6 +27,7 @@ COPY ${K0S_BIN} /k0s
 RUN install -D -m 0755 /k0s /initramfs/usr/local/bin/k0s
 
 RUN chroot /initramfs /sbin/rc-update add devfs sysinit \
+	&& chroot /initramfs /sbin/rc-update add sysfs sysinit \
 	&& chroot /initramfs /sbin/rc-update add dmesg sysinit \
 	&& chroot /initramfs /sbin/rc-update add mdev sysinit \
 	&& chroot /initramfs /sbin/rc-update add hwdrivers sysinit \

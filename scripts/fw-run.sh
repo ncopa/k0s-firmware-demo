@@ -10,7 +10,7 @@ EFI=${EFI:-/opt/homebrew/share/qemu/edk2-aarch64-code.fd}
 FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
 RUN_DIR=${RUN_DIR:-$ROOT/.demo/fw-test}
 ESP_DIR=${ESP_DIR:-$RUN_DIR/esp}
-MEMORY=${MEMORY:-2048}
+MEMORY=${MEMORY:-8192}
 
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
