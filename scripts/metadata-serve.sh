@@ -24,7 +24,7 @@ write_default_metadata() {
 	if [ ! -f "$METADATA_DIR/meta-data" ]; then
 		cat > "$METADATA_DIR/meta-data" <<'EOF'
 instance-id: k0s-fw-worker-1
-local-hostname: k0s-fw-worker-1
+hostname: k0s-fw-worker-1
 EOF
 	fi
 	if [ ! -f "$METADATA_DIR/user-data" ]; then
