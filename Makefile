@@ -7,7 +7,7 @@ K0S_BIN ?= cache/k0s
 KERNEL_CMDLINE ?= console=ttyAMA0 rdinit=/sbin/init panic=-1 ds=nocloud;s=http://10.0.2.2:8080/
 
 .DELETE_ON_ERROR:
-.PHONY: firmware cache cache-alpine cache-k0s metadata-serve fw-run demo-up demo-down clean clean-all
+.PHONY: firmware cache cache-alpine cache-k0s metadata-token metadata-serve fw-run demo-up demo-down clean clean-all
 
 firmware: k0s-fw.efi
 
@@ -34,6 +34,9 @@ k0s-fw.efi: Dockerfile Makefile $(K0S_BIN)
 
 metadata-serve:
 	./scripts/metadata-serve.sh
+
+metadata-token:
+	./scripts/metadata-token.sh
 
 fw-run: firmware
 	./scripts/fw-run.sh

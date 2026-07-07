@@ -9,6 +9,7 @@ PYTHON=${PYTHON:-python3}
 METADATA_DIR=${METADATA_DIR:-$ROOT/.demo/metadata}
 METADATA_PORT=${METADATA_PORT:-8080}
 GUEST_METADATA_URL=${GUEST_METADATA_URL:-http://10.0.2.2:$METADATA_PORT/}
+TOKEN_FILE=${TOKEN_FILE:-$METADATA_DIR/k0s-worker.token}
 
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
@@ -27,17 +28,27 @@ instance-id: k0s-fw-worker-1
 hostname: k0s-fw-worker-1
 EOF
 	fi
-	if [ ! -f "$METADATA_DIR/user-data" ]; then
-		cat > "$METADATA_DIR/user-data" <<'EOF'
+}
+
+render_user_data() {
+	[ -s "$TOKEN_FILE" ] || die "worker token not found: $TOKEN_FILE; run 'make metadata-token'"
+
+	cat > "$METADATA_DIR/user-data" <<EOF
 #cloud-config
+write_files:
+  - path: /etc/k0s/worker-token
+    permissions: '0600'
+    content: |
+$(sed 's/^/      /' "$TOKEN_FILE")
 runcmd:
-  - echo metadata-ok >/run/metadata-ok
+  - k0s install worker --token-file /etc/k0s/worker-token --kubelet-extra-args=--local-storage-capacity-isolation=false
+  - rc-service k0sworker start
 EOF
-	fi
 }
 
 need "$PYTHON"
 write_default_metadata
+render_user_data
 
 PIDFILE=${METADATA_DIR:-$ROOT/.demo/metadata}/metadata-serve.pid
 echo $$ > "$PIDFILE"
@@ -56,6 +67,9 @@ Build firmware with:
 
 Boot it with:
   make fw-run
+
+Refresh the one-week worker token with:
+  make metadata-token
 
 EOF
 
