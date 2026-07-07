@@ -8,6 +8,8 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 MINIVM=${MINIVM:-minivm}
 CONTROLLER=${CONTROLLER:-k0s-controller}
 DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
+K0SCTL_CONFIG=${K0SCTL_CONFIG:-$DEMO_DIR/k0sctl.yaml}
+KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 PURGE=${PURGE:-0}
 
 die() {
@@ -63,5 +65,7 @@ if [ "$PURGE" = 1 ]; then
 	log "removing $DEMO_DIR"
 	rm -rf "$DEMO_DIR"
 else
+	log "removing generated cluster config"
+	rm -f "$K0SCTL_CONFIG" "$KUBECONFIG"
 	log "keeping $DEMO_DIR; use PURGE=1 make demo-down to remove generated demo config"
 fi

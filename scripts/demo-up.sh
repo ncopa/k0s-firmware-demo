@@ -20,10 +20,13 @@ CONTROLLER_USER_DATA=${CONTROLLER_USER_DATA:-$DEMO_DIR/controller.user-data.yaml
 K0SCTL_CONFIG=${K0SCTL_CONFIG:-$DEMO_DIR/k0sctl.yaml}
 KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 K0SCTL_HOME=${K0SCTL_HOME:-$DEMO_DIR}
+K0S_VERSION=${K0S_VERSION:-v1.36.2+k0s.0}
 K0S_BIN=${K0S_BIN:-$ROOT/cache/k0s}
 SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
 SSH_KNOWN_HOSTS=${SSH_KNOWN_HOSTS:-$DEMO_DIR/.ssh/known_hosts}
 SOCKET_VMNET_GATEWAY=${SOCKET_VMNET_GATEWAY:-192.168.105.1}
+K0SCTL_TIMEOUT=${K0SCTL_TIMEOUT:-5m}
+CONTROLLER_IP_WAIT=${CONTROLLER_IP_WAIT:-60}
 
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
@@ -119,24 +122,31 @@ start_controller() {
 }
 
 controller_ip() {
-	"$MINIVM" ip "$CONTROLLER"
+	"$MINIVM" ip --wait="$CONTROLLER_IP_WAIT" "$CONTROLLER"
 }
 
 wait_for_ssh() {
 	i=0
-	log "waiting for SSH on $CONTROLLER_USER@$CONTROLLER"
+	ip=$(controller_ip)
+	log "waiting for SSH on $CONTROLLER_USER@$ip" >&2
 	while [ "$i" -lt 60 ]; do
-		if "$MINIVM" ssh "$CONTROLLER_USER@$CONTROLLER" -o UserKnownHostsFile="$SSH_KNOWN_HOSTS" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -- true >/dev/null 2>&1; then
-			log "SSH is ready on $CONTROLLER_USER@$CONTROLLER"
+		current_ip=$(controller_ip)
+		if [ "$current_ip" != "$ip" ]; then
+			ip=$current_ip
+			log "controller ip changed to $ip" >&2
+		fi
+		if ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o UserKnownHostsFile="$SSH_KNOWN_HOSTS" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "$CONTROLLER_USER@$ip" -- true >/dev/null 2>&1; then
+			log "SSH is ready on $CONTROLLER_USER@$ip" >&2
+			printf '%s\n' "$ip"
 			return
 		fi
 		i=$((i + 1))
 		if [ $((i % 5)) -eq 0 ]; then
-			log "still waiting for SSH on $CONTROLLER_USER@$CONTROLLER ($((i * 2))s)"
+			log "still waiting for SSH on $CONTROLLER_USER@$ip ($((i * 2))s)" >&2
 		fi
 		sleep 2
 	done
-	die "timed out waiting for SSH on $CONTROLLER_USER@$CONTROLLER"
+	die "timed out waiting for SSH on $CONTROLLER_USER@$ip"
 }
 
 write_known_hosts() {
@@ -157,27 +167,32 @@ kind: Cluster
 metadata:
   name: k0s-firmware-demo
 spec:
+  k0s:
+    version: $K0S_VERSION
   hosts:
     - role: controller
       uploadBinary: true
       k0sBinaryPath: $K0S_BIN
-      ssh:
+      openSSH:
         address: $ip
         user: $CONTROLLER_USER
         keyPath: $SSH_KEY
+        disableMultiplexing: true
+        options:
+          IdentitiesOnly: true
+          UserKnownHostsFile: $SSH_KNOWN_HOSTS
 EOF
 	log "wrote $K0SCTL_CONFIG"
 }
 
 provision_controller() {
 	need "$K0SCTL"
+	ip=$1
 	[ -f "$SSH_KEY" ] || die "SSH key not found: $SSH_KEY"
 	[ -x "$K0S_BIN" ] || die "k0s binary not found or not executable: $K0S_BIN; run 'make cache-k0s'"
-	ip=$(controller_ip)
-	write_k0sctl_config "$ip"
 	write_known_hosts "$ip"
 	log "provisioning controller with k0sctl"
-	HOME="$K0SCTL_HOME" "$K0SCTL" apply --config "$K0SCTL_CONFIG"
+	HOME="$K0SCTL_HOME" "$K0SCTL" apply --config "$K0SCTL_CONFIG" --timeout "$K0SCTL_TIMEOUT"
 }
 
 write_kubeconfig() {
@@ -193,8 +208,9 @@ if ! instance_running "$CONTROLLER"; then
 	ensure_socket_vmnet
 fi
 start_controller
-wait_for_ssh
-provision_controller
+ip=$(wait_for_ssh)
+write_k0sctl_config "$ip"
+provision_controller "$ip"
 write_kubeconfig
 
 log "demo controller is ready"
