@@ -10,6 +10,8 @@ KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
 KUBECONFIG_DISPLAY=${KUBECONFIG_DISPLAY:-.demo/kubeconfig}
 FIRMWARE_DISPLAY=${FIRMWARE_DISPLAY:-k0s-fw.efi}
+METADATA_DIR=${METADATA_DIR:-$DEMO_DIR/metadata}
+METADATA_PID=${METADATA_PID:-$METADATA_DIR/metadata-serve.pid}
 
 if [ -t 1 ]; then
 	bold=$(printf '\033[1m')
@@ -32,6 +34,31 @@ die() {
 
 need() {
 	command -v "$1" >/dev/null 2>&1 || die "$1 is required"
+}
+
+require_metadata_server() {
+	if [ -s "$METADATA_PID" ] && kill -0 "$(cat "$METADATA_PID")" 2>/dev/null; then
+		return
+	fi
+
+	cat >&2 <<EOF
+$PROG: metadata server is not running
+
+Start it in a separate terminal or tmux window so the audience can see
+NoCloud metadata requests while the worker boots:
+
+  cd $ROOT
+  make metadata-serve
+
+With tmux:
+
+  tmux new-window -n metadata 'cd $ROOT && make metadata-serve'
+
+Then rerun:
+
+  scripts/present-demo.sh
+EOF
+	exit 1
 }
 
 pause() {
@@ -57,6 +84,7 @@ show_cmd() {
 need kubectl
 [ -f "$KUBECONFIG" ] || die "kubeconfig not found: $KUBECONFIG; run 'make demo-up' before the talk"
 [ -f "$FIRMWARE" ] || die "firmware image not found: $FIRMWARE; run 'make firmware' before the talk"
+require_metadata_server
 
 clear
 printf '%sYour Kubernetes Node Is Not a Server%s\n' "$bold" "$reset"
@@ -83,15 +111,6 @@ section "3. Boot the firmware image" \
 printf '%sWhen the login prompt appears, exit QEMU with Ctrl-A X.%s\n' "$dim" "$reset"
 pause
 show_cmd make fw-run
-
-# Start metadata server if not already running
-METADATA_PID="$DEMO_DIR/metadata-serve.pid"
-if [ ! -s "$METADATA_PID" ] || ! kill -0 "$(cat "$METADATA_PID")" 2>/dev/null; then
-	LOGFILE="$DEMO_DIR/metadata-serve.log"
-	(cd "$ROOT" && nohup ./scripts/metadata-serve.sh > "$LOGFILE" 2>&1 &)
-	echo $! > "$METADATA_PID"
-	sleep 1
-fi
 
 cd "$ROOT"
 show_cmd "Starting worker boot (Ctrl-A X to exit, then we'll check if it joined the cluster)"
