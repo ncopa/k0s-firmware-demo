@@ -79,4 +79,5 @@ run "$QEMU" \
 	-boot "menu=off,splash-time=0,reboot-timeout=0" \
 	-netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$SSH_HOST_PORT-:22" \
 	-device virtio-net-pci,netdev=net0 \
-	-drive "if=virtio,format=raw,file=fat:rw:$ESP_DIR"
+	-drive "if=virtio,format=raw,file=fat:rw:$ESP_DIR" \
+	"$@"

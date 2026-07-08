@@ -8,11 +8,12 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
 DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
+WORKER_NUMBER=${1:-1}
 KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
 METADATA_DIR=${METADATA_DIR:-$DEMO_DIR/metadata}
 METADATA_PID=${METADATA_PID:-$METADATA_DIR/metadata-serve.pid}
-INSTANCE_ID=${INSTANCE_ID:-${WORKER_NODE:-k0s-fw-worker-${1:-1}}}
+INSTANCE_ID=${INSTANCE_ID:-${WORKER_NODE:-k0s-fw-worker-$WORKER_NUMBER}}
 WORKER_HOSTNAME=${WORKER_HOSTNAME:-$INSTANCE_ID}
 WORKER_NODE=${WORKER_NODE:-$WORKER_HOSTNAME}
 INSTANCE_METADATA_DIR=${INSTANCE_METADATA_DIR:-$METADATA_DIR/$INSTANCE_ID}
@@ -27,6 +28,7 @@ SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
 SSH_PUBKEY=${SSH_PUBKEY:-$SSH_KEY.pub}
 SSH_KNOWN_HOSTS=${SSH_KNOWN_HOSTS:-$DEMO_DIR/.ssh/known_hosts}
 WORKLOAD_APP=${DEMO_WORKLOAD_NAME:-demo-workload}
+DISK=${DISK:-$DEMO_DIR/${WORKER_HOSTNAME}.img}
 
 
 if [ -t 1 ]; then
@@ -147,7 +149,7 @@ run() {
 require_metadata_server
 
 clear
-section "1. The cluster is already running"
+section "The cluster is already running"
 
 export KUBECONFIG
 
@@ -155,19 +157,31 @@ run kubectl get nodes
 run kubectl get pods -A
 
 pause
-section "2. Prepare worker metadata"
+section "Prepare worker metadata"
 need "$MINIVM"
 need ssh
 write_metadata
 
 pause
-section "3. The worker is a boot artifact"
+section "The worker is a boot artifact"
 run ls -lh "$FIRMWARE"
+
+if [ "$WORKER_NUMBER" = 2 ] && ! [ -f "$DISK" ]; then
+	pause
+	section "Create disk image"
+	run qemu-img create "$DISK" 10G
+fi
+
+set --
+if [ -f "$DISK" ]; then
+	section "Using disk image $DISK"
+	set -- -drive "if=virtio,file=$DISK"
+fi
 
 pause
 section "4. Boot the firmware image"
 pause "When the login prompt appears, exit QEMU with Ctrl-A X."
-env METADATA_URL="$METADATA_URL" DATASOURCE="ds=nocloud;s=$METADATA_URL" ./scripts/fw-run.sh
+env METADATA_URL="$METADATA_URL" DATASOURCE="ds=nocloud;s=$METADATA_URL" ./scripts/fw-run.sh "$@"
 
 section "5. Clean up stopped worker"
 run kubectl delete node "$WORKER_NODE" --ignore-not-found --wait=false --request-timeout=5s

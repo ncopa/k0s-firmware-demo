@@ -12,6 +12,7 @@ RUN apk add --root /initramfs \
 	\
 	alpine-base \
 	doas \
+	e2fsprogs \
 	openrc \
 	tiny-cloud
 
@@ -19,6 +20,7 @@ RUN apk add --root /initramfs \
 RUN cp -ra /lib/modules /initramfs/lib/
 
 COPY --chmod=0755 init /initramfs/init
+COPY --chmod=0755 prepare-var.initd /initramfs/etc/init.d/prepare-var
 
 RUN if grep -q '^#ttyAMA0' /initramfs/etc/inittab; then \
 		sed -i -e 's/^#ttyAMA0/ttyAMA0/' /initramfs/etc/inittab; \
@@ -39,6 +41,7 @@ RUN chroot /initramfs /sbin/rc-update add devfs sysinit \
 	\
 	&& chroot /initramfs /sbin/rc-update add seedrng boot \
 	&& chroot /initramfs /sbin/rc-update add syslog boot \
+	&& chroot /initramfs /sbin/rc-update add prepare-var boot \
 	&& chroot /initramfs /sbin/rc-update add tiny-cloud-boot boot \
 	\
 	&& chroot /initramfs /sbin/rc-update add tiny-cloud-early default \

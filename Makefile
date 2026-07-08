@@ -28,7 +28,7 @@ $(K0S_BIN):
 	chmod +x "$@.tmp"
 	mv "$@.tmp" "$@"
 
-k0s-fw.efi: Dockerfile Makefile $(K0S_BIN) init
+k0s-fw.efi: Dockerfile Makefile $(K0S_BIN) init prepare-var.initd
 	docker build --build-arg K0S_BIN="$(K0S_BIN)" --build-arg KERNEL_CMDLINE="$(KERNEL_CMDLINE)" -t k0s-uki:build .
 	id=$$(docker create k0s-uki:build /bin/sh); docker cp $$id:/$@ $@; docker rm $$id
 

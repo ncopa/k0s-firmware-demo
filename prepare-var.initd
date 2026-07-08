@@ -1,0 +1,85 @@
+#!/sbin/openrc-run
+
+description="Prepare optional persistent /var disk"
+
+: "${K0S_VAR_LABEL:=K0S_VAR}"
+: "${K0S_VAR_MIN_MIB:=2048}"
+: "${K0S_VAR_MOUNT:=/.prepare-var.mount}"
+
+depend() {
+	need dev
+	before localmount
+	before tiny-cloud-boot
+	before tiny-cloud-early
+	before k0sworker
+	after hwdrivers
+}
+
+mount_var() {
+	ebegin "Mounting LABEL=$K0S_VAR_LABEL on /var"
+	mount -t ext4 LABEL="$K0S_VAR_LABEL" /var && rm -f /var/lib/cloud/.bootstrap-complete
+	eend $?
+}
+
+blank_disk_big_enough() {
+	local dev has_part name part sectors min_sectors
+
+	min_sectors=$((K0S_VAR_MIN_MIB * 1024 * 1024 / 512))
+	for sysdev in /sys/block/vd* /sys/block/sd* /sys/block/nvme*n*; do
+		[ -e "$sysdev" ] || continue
+		name=${sysdev##*/}
+		dev=/dev/$name
+
+		[ -b "$dev" ] || continue
+		[ "$(cat "$sysdev/ro" 2>/dev/null || echo 1)" = 0 ] || continue
+
+		has_part=
+		for part in "$sysdev"/"$name"[0-9]* "$sysdev"/"$name"p[0-9]*; do
+			[ -e "$part" ] && has_part=1
+		done
+		[ -z "$has_part" ] || continue
+
+		[ -z "$(blkid "$dev" 2>/dev/null)" ] || continue
+
+		sectors=$(cat "$sysdev/size" 2>/dev/null || echo 0)
+		[ "$sectors" -ge "$min_sectors" ] || continue
+
+		printf '%s\n' "$dev"
+		return 0
+	done
+	return 1
+}
+
+start() {
+	local dev
+
+	if findfs LABEL="$K0S_VAR_LABEL" >/dev/null 2>&1; then
+		mount_var
+		return $?
+	fi
+
+	dev=$(blank_disk_big_enough) || {
+		einfo "No blank disk found for /var; keeping tmpfs /var"
+		return 0
+	}
+
+	ebegin "Creating ext4 filesystem for /var on $dev"
+	mkfs.ext4 -F -L "$K0S_VAR_LABEL" "$dev" >/dev/null
+	eend $? || return $?
+
+	ebegin "Creating temporary /var mountpoint"
+	mkdir -p "$K0S_VAR_MOUNT"
+	eend $? || return $?
+
+	ebegin "Mounting new /var filesystem"
+	mount -t ext4 "$dev" "$K0S_VAR_MOUNT"
+	eend $? || return $?
+
+	ebegin "Populating new /var filesystem"
+	cp -a /var/. "$K0S_VAR_MOUNT"/
+	eend $? || {
+		umount "$K0S_VAR_MOUNT" 2>/dev/null || true
+		return 1
+	}
+	mount --move "$K0S_VAR_MOUNT" /var
+}
