@@ -4,7 +4,7 @@ K0S_VERSION ?= v1.36.2+k0s.0
 K0S_ARCH ?= arm64
 K0S_URL ?= https://github.com/k0sproject/k0s/releases/download/$(K0S_VERSION)/k0s-$(K0S_VERSION)-$(K0S_ARCH)
 K0S_BIN ?= cache/k0s
-KERNEL_CMDLINE ?= console=ttyAMA0 rdinit=/init panic=-1 ds=nocloud;s=http://10.0.2.2:8080/
+KERNEL_CMDLINE ?= console=ttyAMA0 rdinit=/init panic=-1
 
 .DELETE_ON_ERROR:
 .PHONY: firmware cache cache-alpine cache-k0s metadata-token metadata-serve fw-run alpine-iso-run demo-metadata demo-worker demo-workload demo-up demo-down clean clean-all
@@ -46,7 +46,7 @@ alpine-iso-run:
 
 demo-metadata: metadata-token metadata-serve
 
-demo-worker:
+demo-worker: k0s-fw.efi
 	./scripts/demo-worker.sh
 
 demo-workload:
