@@ -6,6 +6,7 @@ PROG=${0##*/}
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 PYTHON=${PYTHON:-python3}
+YQ=${YQ:-yq}
 METADATA_DIR=${METADATA_DIR:-$ROOT/.demo/metadata}
 METADATA_PORT=${METADATA_PORT:-8080}
 GUEST_METADATA_URL=${GUEST_METADATA_URL:-http://10.0.2.2:$METADATA_PORT/}
@@ -13,6 +14,25 @@ TOKEN_FILE=${TOKEN_FILE:-$METADATA_DIR/k0s-worker.token}
 DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
 SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
 SSH_PUBKEY=${SSH_PUBKEY:-$SSH_KEY.pub}
+
+if [ -t 1 ]; then
+	bold=$(printf '\033[1m')
+	blue=$(printf '\033[34m')
+	reset=$(printf '\033[0m')
+else
+	bold=
+	blue=
+	reset=
+fi
+
+section() {
+	printf '\n%s%s%s\n' "$bold" "$1" "$reset"
+}
+
+run() {
+	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset"
+	"$@"
+}
 
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
@@ -54,6 +74,8 @@ EOF
 }
 
 need "$PYTHON"
+need "$YQ"
+
 write_default_metadata
 render_user_data
 
@@ -68,16 +90,8 @@ Serving NoCloud metadata for the firmware boot demo
 
 Host directory: $METADATA_DIR
 Guest URL:      $GUEST_METADATA_URL
-
-Build firmware with:
-  make firmware
-
-Boot it with:
-  make fw-run
-
-Refresh the one-week worker token with:
-  make metadata-token
-
 EOF
 
-exec "$PYTHON" -m http.server "$METADATA_PORT" --directory "$METADATA_DIR"
+run "$YQ" "$METADATA_DIR"/meta-data
+run "$YQ" "$METADATA_DIR"/user-data
+run exec "$PYTHON" -m http.server "$METADATA_PORT" --directory "$METADATA_DIR"
