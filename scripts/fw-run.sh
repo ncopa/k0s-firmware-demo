@@ -11,6 +11,7 @@ FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
 RUN_DIR=${RUN_DIR:-$ROOT/.demo/fw-test}
 ESP_DIR=${ESP_DIR:-$RUN_DIR/esp}
 MEMORY=${MEMORY:-8192}
+SSH_HOST_PORT=${SSH_HOST_PORT:-2222}
 
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
@@ -38,6 +39,7 @@ UKI:      $FIRMWARE
 ESP:      $ESP_DIR
 Machine:  $QEMU -machine virt
 Console:  ttyAMA0 on this terminal
+SSH:      ssh -F /dev/null -i .demo/id_ed25519 -p $SSH_HOST_PORT alpine@127.0.0.1
 Exit:     Ctrl-A X
 
 Expected signal:
@@ -56,4 +58,6 @@ exec "$QEMU" \
 	-bios "$EFI" \
 	-nographic \
 	-serial mon:stdio \
+	-netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$SSH_HOST_PORT-:22" \
+	-device virtio-net-pci,netdev=net0 \
 	-drive "if=virtio,format=raw,file=fat:rw:$ESP_DIR"
