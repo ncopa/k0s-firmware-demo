@@ -11,6 +11,7 @@ RUN apk add --root /initramfs \
 	--repositories-file /etc/apk/repositories \
 	\
 	alpine-base \
+	doas \
 	openrc \
 	tiny-cloud
 
