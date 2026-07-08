@@ -12,7 +12,20 @@ KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
 METADATA_DIR=${METADATA_DIR:-$DEMO_DIR/metadata}
 METADATA_PID=${METADATA_PID:-$METADATA_DIR/metadata-serve.pid}
-WORKER_NODE=${WORKER_NODE:-k0s-fw-worker-1}
+INSTANCE_ID=${INSTANCE_ID:-${WORKER_NODE:-k0s-fw-worker-1}}
+WORKER_HOSTNAME=${WORKER_HOSTNAME:-$INSTANCE_ID}
+WORKER_NODE=${WORKER_NODE:-$WORKER_HOSTNAME}
+INSTANCE_METADATA_DIR=${INSTANCE_METADATA_DIR:-$METADATA_DIR/$INSTANCE_ID}
+METADATA_PORT=${METADATA_PORT:-8080}
+METADATA_URL=${METADATA_URL:-http://10.0.2.2:$METADATA_PORT/$INSTANCE_ID/}
+TOKEN_FILE=${TOKEN_FILE:-$INSTANCE_METADATA_DIR/k0s-worker.token}
+MINIVM=${MINIVM:-minivm}
+CONTROLLER=${CONTROLLER:-k0s-controller}
+CONTROLLER_USER=${CONTROLLER_USER:-alpine}
+CONTROLLER_IP_WAIT=${CONTROLLER_IP_WAIT:-60}
+SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
+SSH_PUBKEY=${SSH_PUBKEY:-$SSH_KEY.pub}
+SSH_KNOWN_HOSTS=${SSH_KNOWN_HOSTS:-$DEMO_DIR/.ssh/known_hosts}
 WORKLOAD_APP=${DEMO_WORKLOAD_NAME:-demo-workload}
 
 
@@ -31,6 +44,60 @@ fi
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
 	exit 1
+}
+
+need() {
+	command -v "$1" >/dev/null 2>&1 || die "$1 is required"
+}
+
+run_to_file() {
+	file=$1
+	shift
+	printf '\n%s$ %s > %s%s\n' "$blue" "$*" "$file" "$reset"
+	"$@" > "$file"
+}
+
+controller_ip() {
+	"$MINIVM" ip --wait="$CONTROLLER_IP_WAIT" "$CONTROLLER"
+}
+
+write_metadata() {
+	[ -s "$SSH_KEY" ] || die "SSH key not found: $SSH_KEY; run 'make demo-up' before the talk"
+	[ -s "$SSH_PUBKEY" ] || die "SSH public key not found: $SSH_PUBKEY; run 'make demo-up' before the talk"
+
+	ip=$(controller_ip)
+	mkdir -p "$INSTANCE_METADATA_DIR"
+
+	run_to_file "$TOKEN_FILE.tmp" ssh \
+		-i "$SSH_KEY" \
+		-o IdentitiesOnly=yes \
+		-o UserKnownHostsFile="$SSH_KNOWN_HOSTS" \
+		-o BatchMode=yes \
+		-o StrictHostKeyChecking=accept-new \
+		"$CONTROLLER_USER@$ip" \
+		-- doas k0s token create --role worker
+	run chmod 0600 "$TOKEN_FILE.tmp"
+	run mv "$TOKEN_FILE.tmp" "$TOKEN_FILE"
+
+	cat > "$INSTANCE_METADATA_DIR/meta-data" <<EOF
+instance-id: $INSTANCE_ID
+hostname: $WORKER_HOSTNAME
+EOF
+
+	cat > "$INSTANCE_METADATA_DIR/user-data" <<EOF
+#cloud-config
+ssh_authorized_keys:
+$(sed 's/^/  - /' "$SSH_PUBKEY")
+write_files:
+  - path: /etc/k0s/worker-token
+    permissions: '0600'
+    content: |
+$(sed 's/^/      /' "$TOKEN_FILE")
+runcmd:
+  - command -v k0s || wget -O- https://get.k0s.sh | sh
+  - k0s install worker --token-file /etc/k0s/worker-token
+  - rc-service k0sworker start
+EOF
 }
 
 require_metadata_server() {
@@ -89,14 +156,20 @@ run kubectl get nodes
 run kubectl get pods -A
 
 pause
-section "2. The worker is a boot artifact"
+section "2. Prepare worker metadata"
+need "$MINIVM"
+need ssh
+write_metadata
+
+pause
+section "3. The worker is a boot artifact"
 run ls -lh "$FIRMWARE"
 
 pause
-section "3. Boot the firmware image"
+section "4. Boot the firmware image"
 pause "When the login prompt appears, exit QEMU with Ctrl-A X."
-run ./scripts/fw-run.sh
+env METADATA_URL="$METADATA_URL" DATASOURCE="ds=nocloud;s=$METADATA_URL" ./scripts/fw-run.sh
 
-section "4. Clean up stopped worker"
+section "5. Clean up stopped worker"
 run kubectl delete node "$WORKER_NODE" --ignore-not-found
 run kubectl delete pod -l "app.kubernetes.io/name=$WORKLOAD_APP" --ignore-not-found

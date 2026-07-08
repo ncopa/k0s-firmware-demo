@@ -44,7 +44,7 @@ fw-run: firmware
 alpine-iso-run:
 	./scripts/alpine-iso-run.sh
 
-demo-metadata: metadata-token metadata-serve
+demo-metadata: metadata-serve
 
 demo-worker: k0s-fw.efi
 	./scripts/demo-worker.sh

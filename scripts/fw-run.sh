@@ -67,7 +67,7 @@ Expected signal:
 
 EOF
 
-run exec "$QEMU" \
+run "$QEMU" \
 	-accel hvf \
 	-machine virt \
 	-cpu host \
