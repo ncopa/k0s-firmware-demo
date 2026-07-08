@@ -15,7 +15,10 @@ RUN apk add --root /initramfs \
 	openrc \
 	tiny-cloud
 
+
 RUN cp -ra /lib/modules /initramfs/lib/
+
+COPY --chmod=0755 init /initramfs/init
 
 RUN if grep -q '^#ttyAMA0' /initramfs/etc/inittab; then \
 		sed -i -e 's/^#ttyAMA0/ttyAMA0/' /initramfs/etc/inittab; \

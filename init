@@ -1,0 +1,12 @@
+#!/bin/sh
+
+set -eux
+
+newroot=/.newroot
+
+mkdir "$newroot"
+mount -t tmpfs -o mode=0755 tmpfs "$newroot"
+
+cp -a /* "$newroot/"
+
+exec /sbin/switch_root "$newroot" /sbin/init
