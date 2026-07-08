@@ -10,6 +10,9 @@ METADATA_DIR=${METADATA_DIR:-$ROOT/.demo/metadata}
 METADATA_PORT=${METADATA_PORT:-8080}
 GUEST_METADATA_URL=${GUEST_METADATA_URL:-http://10.0.2.2:$METADATA_PORT/}
 TOKEN_FILE=${TOKEN_FILE:-$METADATA_DIR/k0s-worker.token}
+DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
+SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
+SSH_PUBKEY=${SSH_PUBKEY:-$SSH_KEY.pub}
 
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
@@ -32,9 +35,12 @@ EOF
 
 render_user_data() {
 	[ -s "$TOKEN_FILE" ] || die "worker token not found: $TOKEN_FILE; run 'make metadata-token'"
+	[ -s "$SSH_PUBKEY" ] || die "SSH public key not found: $SSH_PUBKEY; run 'make demo-up'"
 
 	cat > "$METADATA_DIR/user-data" <<EOF
 #cloud-config
+ssh_authorized_keys:
+$(sed 's/^/  - /' "$SSH_PUBKEY")
 write_files:
   - path: /etc/k0s/worker-token
     permissions: '0600'
