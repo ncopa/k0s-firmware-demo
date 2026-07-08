@@ -19,6 +19,7 @@ WORKER_NODE=${WORKER_NODE:-$WORKER_HOSTNAME}
 INSTANCE_METADATA_DIR=${INSTANCE_METADATA_DIR:-$METADATA_DIR/$INSTANCE_ID}
 METADATA_PORT=${METADATA_PORT:-8080}
 METADATA_URL=${METADATA_URL:-http://10.0.2.2:$METADATA_PORT/$INSTANCE_ID/}
+SSH_HOST_PORT=${SSH_HOST_PORT:-2200$WORKER_NUMBER}
 TOKEN_FILE=${TOKEN_FILE:-$INSTANCE_METADATA_DIR/k0s-worker.token}
 MINIVM=${MINIVM:-minivm}
 CONTROLLER=${CONTROLLER:-k0s-controller}
@@ -181,7 +182,7 @@ fi
 pause
 section "4. Boot the firmware image"
 pause "When the login prompt appears, exit QEMU with Ctrl-A X."
-env METADATA_URL="$METADATA_URL" DATASOURCE="ds=nocloud;s=$METADATA_URL" ./scripts/fw-run.sh "$@"
+env METADATA_URL="$METADATA_URL" DATASOURCE="ds=nocloud;s=$METADATA_URL" SSH_HOST_PORT="$SSH_HOST_PORT" ./scripts/fw-run.sh "$@"
 
 section "5. Clean up stopped worker"
 run kubectl delete node "$WORKER_NODE" --ignore-not-found --wait=false --request-timeout=5s
