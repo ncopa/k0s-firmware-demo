@@ -171,5 +171,5 @@ pause "When the login prompt appears, exit QEMU with Ctrl-A X."
 env METADATA_URL="$METADATA_URL" DATASOURCE="ds=nocloud;s=$METADATA_URL" ./scripts/fw-run.sh
 
 section "5. Clean up stopped worker"
-run kubectl delete node "$WORKER_NODE" --ignore-not-found
-run kubectl delete pod -l "app.kubernetes.io/name=$WORKLOAD_APP" --ignore-not-found
+run kubectl delete node "$WORKER_NODE" --ignore-not-found --wait=false --request-timeout=5s
+run kubectl delete pod -l "app.kubernetes.io/name=$WORKLOAD_APP" --ignore-not-found --wait=false --request-timeout=5s
