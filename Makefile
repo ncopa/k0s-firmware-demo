@@ -7,7 +7,7 @@ K0S_BIN ?= cache/k0s
 KERNEL_CMDLINE ?= console=ttyAMA0 rdinit=/init panic=-1 ds=nocloud;s=http://10.0.2.2:8080/
 
 .DELETE_ON_ERROR:
-.PHONY: firmware cache cache-alpine cache-k0s metadata-token metadata-serve fw-run demo-up demo-down clean clean-all
+.PHONY: firmware cache cache-alpine cache-k0s metadata-token metadata-serve fw-run alpine-iso-run demo-up demo-down clean clean-all
 
 firmware: k0s-fw.efi
 
@@ -40,6 +40,9 @@ metadata-token:
 
 fw-run: firmware
 	./scripts/fw-run.sh
+
+alpine-iso-run:
+	./scripts/alpine-iso-run.sh
 
 demo-up: firmware cache-alpine cache-k0s
 	./scripts/demo-up.sh
