@@ -7,7 +7,7 @@ K0S_BIN ?= cache/k0s
 KERNEL_CMDLINE ?= console=ttyAMA0 rdinit=/init panic=-1
 
 .DELETE_ON_ERROR:
-.PHONY: firmware cache cache-alpine cache-k0s metadata-token metadata-serve fw-run alpine-iso-run demo-metadata demo-worker demo-workload demo-up demo-down clean clean-all
+.PHONY: firmware cache cache-alpine cache-k0s metadata-token metadata-serve fw-run alpine-iso-run demo-metadata demo-worker-1 demo-worker-2 demo-workload demo-up demo-down clean clean-all
 
 firmware: k0s-fw.efi
 
@@ -46,8 +46,8 @@ alpine-iso-run:
 
 demo-metadata: metadata-serve
 
-demo-worker: k0s-fw.efi
-	./scripts/demo-worker.sh
+demo-worker-1 demo-worker-2: k0s-fw.efi
+	./scripts/demo-worker.sh $(@:demo-worker-%=%)
 
 demo-workload:
 	./scripts/demo-workload.sh
