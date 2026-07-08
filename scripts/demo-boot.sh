@@ -12,6 +12,8 @@ KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
 METADATA_DIR=${METADATA_DIR:-$DEMO_DIR/metadata}
 METADATA_PID=${METADATA_PID:-$METADATA_DIR/metadata-serve.pid}
+WORKER_NODE=${WORKER_NODE:-k0s-fw-worker-1}
+WORKLOAD_APP=${DEMO_WORKLOAD_NAME:-demo-workload}
 
 
 if [ -t 1 ]; then
@@ -94,3 +96,7 @@ pause
 section "3. Boot the firmware image"
 pause "When the login prompt appears, exit QEMU with Ctrl-A X."
 run ./scripts/fw-run.sh
+
+section "4. Clean up stopped worker"
+run kubectl delete node "$WORKER_NODE" --ignore-not-found
+run kubectl delete pod -l "app.kubernetes.io/name=$WORKLOAD_APP" --ignore-not-found
