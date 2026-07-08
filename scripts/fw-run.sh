@@ -13,9 +13,22 @@ ESP_DIR=${ESP_DIR:-$RUN_DIR/esp}
 MEMORY=${MEMORY:-8192}
 SSH_HOST_PORT=${SSH_HOST_PORT:-2222}
 
+if [ -t 1 ]; then
+	blue=$(printf '\033[34m')
+	reset=$(printf '\033[0m')
+else
+	blue=
+	reset=
+fi
+
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
 	exit 1
+}
+
+run() {
+	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset"
+	"$@"
 }
 
 need() {
@@ -50,7 +63,7 @@ Expected signal:
 
 EOF
 
-exec "$QEMU" \
+run exec "$QEMU" \
 	-accel hvf \
 	-machine virt \
 	-cpu host \
