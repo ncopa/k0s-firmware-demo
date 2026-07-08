@@ -47,6 +47,7 @@ write_files:
     content: |
 $(sed 's/^/      /' "$TOKEN_FILE")
 runcmd:
+  - command -v k0s || wget -O- https://get.k0s.sh | sh
   - k0s install worker --token-file /etc/k0s/worker-token --kubelet-extra-args=--local-storage-capacity-isolation=false
   - rc-service k0sworker start
 EOF
