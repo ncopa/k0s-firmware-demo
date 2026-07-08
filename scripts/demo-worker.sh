@@ -53,7 +53,7 @@ With tmux:
 
 Then rerun:
 
-  make demo-boot
+  make demo-worker
 EOF
 	exit 1
 }
