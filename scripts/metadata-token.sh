@@ -16,6 +16,14 @@ TOKEN_EXPIRY=${TOKEN_EXPIRY:-168h}
 SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
 SSH_KNOWN_HOSTS=${SSH_KNOWN_HOSTS:-$DEMO_DIR/.ssh/known_hosts}
 
+if [ -t 1 ]; then
+	blue=$(printf '\033[34m')
+	reset=$(printf '\033[0m')
+else
+	blue=
+	reset=
+fi
+
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
 	exit 1
@@ -29,8 +37,25 @@ need() {
 	command -v "$1" >/dev/null 2>&1 || die "$1 is required"
 }
 
+run() {
+	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset"
+	"$@"
+}
+
+capture() {
+	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset" >&2
+	"$@"
+}
+
+run_to_file() {
+	file=$1
+	shift
+	printf '\n%s$ %s > %s%s\n' "$blue" "$*" "$file" "$reset"
+	"$@" > "$file"
+}
+
 controller_ip() {
-	"$MINIVM" ip --wait="$CONTROLLER_IP_WAIT" "$CONTROLLER"
+	capture "$MINIVM" ip --wait="$CONTROLLER_IP_WAIT" "$CONTROLLER"
 }
 
 need "$MINIVM"
@@ -39,18 +64,18 @@ need ssh
 [ -f "$SSH_KEY" ] || die "SSH key not found: $SSH_KEY; run 'make demo-up' first"
 
 ip=$(controller_ip)
-mkdir -p "$METADATA_DIR"
+run mkdir -p "$METADATA_DIR"
 
 log "creating k0s worker token on $CONTROLLER_USER@$ip with expiry $TOKEN_EXPIRY"
-ssh \
+run_to_file "$TOKEN_FILE.tmp" ssh \
 	-i "$SSH_KEY" \
 	-o IdentitiesOnly=yes \
 	-o UserKnownHostsFile="$SSH_KNOWN_HOSTS" \
 	-o BatchMode=yes \
 	-o StrictHostKeyChecking=accept-new \
 	"$CONTROLLER_USER@$ip" \
-	-- doas k0s token create --role worker --expiry "$TOKEN_EXPIRY" > "$TOKEN_FILE.tmp"
+	-- doas k0s token create --role worker --expiry "$TOKEN_EXPIRY"
 
-chmod 0600 "$TOKEN_FILE.tmp"
-mv "$TOKEN_FILE.tmp" "$TOKEN_FILE"
+run chmod 0600 "$TOKEN_FILE.tmp"
+run mv "$TOKEN_FILE.tmp" "$TOKEN_FILE"
 log "wrote $TOKEN_FILE"
