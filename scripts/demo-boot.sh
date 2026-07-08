@@ -48,16 +48,15 @@ Start it in a separate terminal or tmux window so the audience can see
 NoCloud metadata requests while the worker boots:
 
   cd $ROOT
-  make metadata-token
-  make metadata-serve
+  make demo-metadata
 
 With tmux:
 
-  tmux new-window -n metadata 'cd $ROOT && make metadata-token && make metadata-serve'
+  tmux new-window -n metadata 'cd $ROOT && make demo-metadata'
 
 Then rerun:
 
-  scripts/present-demo.sh
+  make demo-boot
 EOF
 	exit 1
 }
