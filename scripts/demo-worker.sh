@@ -68,7 +68,7 @@ write_metadata() {
 	ip=$(controller_ip)
 	mkdir -p "$INSTANCE_METADATA_DIR"
 
-	run_to_file "$TOKEN_FILE.tmp" ssh \
+	run_to_file "$TOKEN_FILE" ssh \
 		-i "$SSH_KEY" \
 		-o IdentitiesOnly=yes \
 		-o UserKnownHostsFile="$SSH_KNOWN_HOSTS" \
@@ -76,8 +76,7 @@ write_metadata() {
 		-o StrictHostKeyChecking=accept-new \
 		"$CONTROLLER_USER@$ip" \
 		-- doas k0s token create --role worker
-	run chmod 0600 "$TOKEN_FILE.tmp"
-	run mv "$TOKEN_FILE.tmp" "$TOKEN_FILE"
+	run chmod 0600 "$TOKEN_FILE"
 
 	cat > "$INSTANCE_METADATA_DIR/meta-data" <<EOF
 instance-id: $INSTANCE_ID
