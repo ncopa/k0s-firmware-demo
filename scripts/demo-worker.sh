@@ -179,6 +179,10 @@ if [ "$WORKER_NUMBER" = 1 ]; then
 	pause
 fi
 
+section "How the boot artifact was built"
+run sed -n '/^RUN ukify/,/BOOTAA64.EFI/p' Dockerfile
+pause
+
 section "The worker is a boot artifact"
 cat <<'EOF'
 BOOTAA64.EFI
@@ -191,7 +195,8 @@ BOOTAA64.EFI
 | kernel cmdline              |
 +-----------------------------+
 EOF
-run ls -lh "$FIRMWARE"
+run du -sh "$FIRMWARE"
+run file "$FIRMWARE"
 pause
 
 if [ "$WORKER_NUMBER" = 2 ] && ! [ -f "$DISK" ]; then
