@@ -56,7 +56,9 @@ demo-up: firmware cache-alpine cache-k0s
 	./scripts/demo-up.sh
 
 demo-down:
-	./scripts/demo-down.sh
+	minivm kill k0s-controller || true
+	minivm delete k0s-controller || true
+	rm -rf .demo
 
 status:
 	./scripts/status.sh
@@ -64,5 +66,5 @@ status:
 clean:
 	rm -f BOOTAA64.EFI
 
-clean-all: clean
-	rm -rf cache .demo
+clean-all: clean demo-down
+	rm -rf cache
