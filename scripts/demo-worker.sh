@@ -165,6 +165,17 @@ write_metadata
 
 pause
 section "The worker is a boot artifact"
+cat <<'EOF'
+k0s-fw.efi
++-----------------------------+
+| Linux kernel                |
++-----------------------------+
+| initramfs (Alpine Linux)    |
+|   OpenRC + k0s + tiny-cloud |
++-----------------------------+
+| kernel cmdline              |
++-----------------------------+
+EOF
 run ls -lh "$FIRMWARE"
 
 if [ "$WORKER_NUMBER" = 2 ] && ! [ -f "$DISK" ]; then
