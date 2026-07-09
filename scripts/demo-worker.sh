@@ -196,8 +196,8 @@ set --
 if [ -f "$DISK" ]; then
 	section "Using disk image $DISK"
 	set -- -drive "if=virtio,file=$DISK"
+	pause
 fi
-pause
 
 section "Boot the firmware image"
 pause "When the login prompt appears, exit QEMU with Ctrl-A X."
