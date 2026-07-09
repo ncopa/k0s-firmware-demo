@@ -64,11 +64,20 @@ controller_ip() {
 	"$MINIVM" ip --wait="$CONTROLLER_IP_WAIT" "$CONTROLLER"
 }
 
+machine_id() {
+	if command -v md5sum >/dev/null 2>&1; then
+		printf '%s' "$INSTANCE_ID" | md5sum | cut -d' ' -f1
+	else
+		printf '%s' "$INSTANCE_ID" | md5 -q
+	fi
+}
+
 write_metadata() {
 	[ -s "$SSH_KEY" ] || die "SSH key not found: $SSH_KEY; run 'make demo-up' before the talk"
 	[ -s "$SSH_PUBKEY" ] || die "SSH public key not found: $SSH_PUBKEY; run 'make demo-up' before the talk"
 
 	ip=$(controller_ip)
+	machine_id=$(machine_id)
 	mkdir -p "$INSTANCE_METADATA_DIR"
 
 	run_to_file "$TOKEN_FILE" ssh \
@@ -88,15 +97,17 @@ EOF
 
 	cat > "$INSTANCE_METADATA_DIR/user-data" <<EOF
 #cloud-config
-ssh_authorized_keys:
-$(sed 's/^/  - /' "$SSH_PUBKEY")
+#ssh_authorized_keys:
+#$(sed 's/^/  - /' "$SSH_PUBKEY")
 write_files:
+  - path: /etc/machine-id
+    permissions: '0644'
+    content: "$machine_id"
   - path: /etc/k0s/worker-token
     permissions: '0600'
     content: |
 $(sed 's/^/      /' "$TOKEN_FILE")
 runcmd:
-  - command -v k0s || wget -O- https://get.k0s.sh | sh
   - k0s install worker --token-file /etc/k0s/worker-token
   - rc-service k0sworker start
 EOF
@@ -115,10 +126,6 @@ NoCloud metadata requests while the worker boots:
 
   cd $ROOT
   make demo-metadata
-
-With tmux:
-
-  tmux new-window -n metadata 'cd $ROOT && make demo-metadata'
 
 Then rerun:
 
