@@ -162,6 +162,12 @@ section "Prepare worker metadata"
 need "$MINIVM"
 need ssh
 write_metadata
+if [ "$WORKER_NUMBER" = 1 ]; then
+	need yq
+	section "Meta data is served from $METADATA_URL"
+	run yq "$INSTANCE_METADATA_DIR/meta-data"
+	run yq "$INSTANCE_METADATA_DIR/user-data"
+fi
 
 pause
 section "The worker is a boot artifact"
@@ -188,11 +194,6 @@ set --
 if [ -f "$DISK" ]; then
 	section "Using disk image $DISK"
 	set -- -drive "if=virtio,file=$DISK"
-fi
-
-if [ "$WORKER_NUMBER" = 1 ]; then
-	run yq $INSTANCE_METADATA_DIR/meta-data
-	run yq $INSTANCE_METADATA_DIR/user-data
 fi
 
 pause
