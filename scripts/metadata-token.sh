@@ -17,10 +17,10 @@ SSH_KEY=${SSH_KEY:-$DEMO_DIR/id_ed25519}
 SSH_KNOWN_HOSTS=${SSH_KNOWN_HOSTS:-$DEMO_DIR/.ssh/known_hosts}
 
 if [ -t 1 ]; then
-	blue=$(printf '\033[34m')
+	cmd_color=$(printf '\033[96m')
 	reset=$(printf '\033[0m')
 else
-	blue=
+	cmd_color=
 	reset=
 fi
 
@@ -38,19 +38,19 @@ need() {
 }
 
 run() {
-	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset"
+	printf '\n%s$ %s%s\n' "$cmd_color" "$*" "$reset"
 	"$@"
 }
 
 capture() {
-	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset" >&2
+	printf '\n%s$ %s%s\n' "$cmd_color" "$*" "$reset" >&2
 	"$@"
 }
 
 run_to_file() {
 	file=$1
 	shift
-	printf '\n%s$ %s > %s%s\n' "$blue" "$*" "$file" "$reset"
+	printf '\n%s$ %s > %s%s\n' "$cmd_color" "$*" "$file" "$reset"
 	"$@" > "$file"
 }
 

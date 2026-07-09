@@ -11,15 +11,15 @@ METADATA_PORT=${METADATA_PORT:-8080}
 GUEST_METADATA_URL=${GUEST_METADATA_URL:-http://10.0.2.2:$METADATA_PORT/}
 
 if [ -t 1 ]; then
-	blue=$(printf '\033[34m')
+	cmd_color=$(printf '\033[96m')
 	reset=$(printf '\033[0m')
 else
-	blue=
+	cmd_color=
 	reset=
 fi
 
 run() {
-	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset"
+	printf '\n%s$ %s%s\n' "$cmd_color" "$*" "$reset"
 	"$@"
 }
 

@@ -35,12 +35,12 @@ DISK=${DISK:-$DEMO_DIR/${WORKER_HOSTNAME}.img}
 if [ -t 1 ]; then
 	bold=$(printf '\033[1m')
 	dim=$(printf '\033[2m')
-	blue=$(printf '\033[34m')
+	cmd_color=$(printf '\033[96m')
 	reset=$(printf '\033[0m')
 else
 	bold=
 	dim=
-	blue=
+	cmd_color=
 	reset=
 fi
 
@@ -56,7 +56,7 @@ need() {
 run_to_file() {
 	file=$1
 	shift
-	printf '\n%s$ %s > %s%s\n' "$blue" "$*" "$file" "$reset"
+	printf '\n%s$ %s > %s%s\n' "$cmd_color" "$*" "$file" "$reset"
 	"$@" > "$file"
 }
 
@@ -141,7 +141,7 @@ section() {
 }
 
 run() {
-	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset"
+	printf '\n%s$ %s%s\n' "$cmd_color" "$*" "$reset"
 	"$@"
 }
 

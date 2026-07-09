@@ -10,10 +10,10 @@ KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
 export KUBECONFIG
 
 if [ -t 1 ]; then
-	blue=$(printf '\033[34m')
+	cmd_color=$(printf '\033[96m')
 	reset=$(printf '\033[0m')
 else
-	blue=
+	cmd_color=
 	reset=
 fi
 
@@ -23,7 +23,7 @@ die() {
 }
 
 run() {
-	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset"
+	printf '\n%s$ %s%s\n' "$cmd_color" "$*" "$reset"
 	"$@"
 }
 

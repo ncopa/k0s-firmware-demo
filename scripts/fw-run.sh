@@ -17,10 +17,10 @@ METADATA_URL=${METADATA_URL:-http://10.0.2.2:$METADATA_PORT/}
 DATASOURCE=${DATASOURCE:-ds=nocloud;s=$METADATA_URL}
 
 if [ -t 1 ]; then
-	blue=$(printf '\033[34m')
+	cmd_color=$(printf '\033[96m')
 	reset=$(printf '\033[0m')
 else
-	blue=
+	cmd_color=
 	reset=
 fi
 
@@ -30,7 +30,7 @@ die() {
 }
 
 run() {
-	printf '\n%s$ %s%s\n' "$blue" "$*" "$reset"
+	printf '\n%s$ %s%s\n' "$cmd_color" "$*" "$reset"
 	"$@"
 }
 
