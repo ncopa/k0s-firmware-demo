@@ -179,11 +179,16 @@ if [ -f "$DISK" ]; then
 	set -- -drive "if=virtio,file=$DISK"
 fi
 
+if [ "$WORKER_NUMBER" = 1 ]; then
+	run yq $INSTANCE_METADATA_DIR/meta-data
+	run yq $INSTANCE_METADATA_DIR/user-data
+fi
+
 pause
-section "4. Boot the firmware image"
+section "Boot the firmware image"
 pause "When the login prompt appears, exit QEMU with Ctrl-A X."
 env METADATA_URL="$METADATA_URL" DATASOURCE="ds=nocloud;s=$METADATA_URL" SSH_HOST_PORT="$SSH_HOST_PORT" ./scripts/fw-run.sh "$@"
 
-section "5. Clean up stopped worker"
+section "Clean up stopped worker"
 run kubectl delete node "$WORKER_NODE" --ignore-not-found --wait=false --request-timeout=5s
 run kubectl delete pod -l "app.kubernetes.io/name=$WORKLOAD_APP" --ignore-not-found --wait=false --request-timeout=5s
