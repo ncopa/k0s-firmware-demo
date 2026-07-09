@@ -10,7 +10,7 @@ cd "$ROOT"
 DEMO_DIR=${DEMO_DIR:-$ROOT/.demo}
 WORKER_NUMBER=${1:-1}
 KUBECONFIG=${KUBECONFIG:-$DEMO_DIR/kubeconfig}
-FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
+FIRMWARE=${FIRMWARE:-$ROOT/BOOTAA64.EFI}
 METADATA_DIR=${METADATA_DIR:-$DEMO_DIR/metadata}
 METADATA_PID=${METADATA_PID:-$METADATA_DIR/metadata-serve.pid}
 INSTANCE_ID=${INSTANCE_ID:-${WORKER_NODE:-k0s-fw-worker-$WORKER_NUMBER}}
@@ -172,7 +172,7 @@ fi
 pause
 section "The worker is a boot artifact"
 cat <<'EOF'
-k0s-fw.efi
+BOOTAA64.EFI
 +-----------------------------+
 | Linux kernel                |
 +-----------------------------+

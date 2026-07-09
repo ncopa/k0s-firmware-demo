@@ -7,7 +7,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 QEMU=${QEMU:-qemu-system-aarch64}
 EFI=${EFI:-/opt/homebrew/share/qemu/edk2-aarch64-code.fd}
-FIRMWARE=${FIRMWARE:-$ROOT/k0s-fw.efi}
+FIRMWARE=${FIRMWARE:-$ROOT/BOOTAA64.EFI}
 RUN_DIR=${RUN_DIR:-$ROOT/.demo/fw-test}
 ESP_DIR=${ESP_DIR:-$RUN_DIR/esp}
 MEMORY=${MEMORY:-8192}

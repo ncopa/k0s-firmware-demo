@@ -9,7 +9,7 @@ KERNEL_CMDLINE ?= console=ttyAMA0 rdinit=/init panic=-1
 .DELETE_ON_ERROR:
 .PHONY: firmware cache cache-alpine cache-k0s metadata-token metadata-serve fw-run alpine-iso-run demo-metadata demo-worker-1 demo-worker-2 demo-workload demo-up demo-down status clean clean-all
 
-firmware: k0s-fw.efi
+firmware: BOOTAA64.EFI
 
 cache: cache-alpine cache-k0s
 
@@ -28,7 +28,7 @@ $(K0S_BIN):
 	chmod +x "$@.tmp"
 	mv "$@.tmp" "$@"
 
-k0s-fw.efi: Dockerfile Makefile $(K0S_BIN) init prepare-var.initd
+BOOTAA64.EFI: Dockerfile Makefile $(K0S_BIN) init prepare-var.initd
 	docker build --build-arg K0S_BIN="$(K0S_BIN)" --build-arg KERNEL_CMDLINE="$(KERNEL_CMDLINE)" -t k0s-uki:build .
 	id=$$(docker create k0s-uki:build /bin/sh); docker cp $$id:/$@ $@; docker rm $$id
 
@@ -46,7 +46,7 @@ alpine-iso-run:
 
 demo-metadata: metadata-serve
 
-demo-worker-1 demo-worker-2: k0s-fw.efi
+demo-worker-1 demo-worker-2: BOOTAA64.EFI
 	./scripts/demo-worker.sh $(@:demo-worker-%=%)
 
 demo-workload:
@@ -62,7 +62,7 @@ status:
 	./scripts/status.sh
 
 clean:
-	rm -f k0s-fw.efi
+	rm -f BOOTAA64.EFI
 
 clean-all: clean
 	rm -rf cache .demo

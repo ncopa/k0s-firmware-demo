@@ -56,7 +56,7 @@ RUN ukify build \
 	--linux=/boot/vmlinuz-virt \
 	--initrd=/initramfs.cpio.zstd \
 	--cmdline="$KERNEL_CMDLINE" \
-	--output=/k0s-fw.efi
+	--output=/BOOTAA64.EFI
 
 FROM scratch AS artifacts
-COPY --from=build /k0s-fw.efi /
+COPY --from=build /BOOTAA64.EFI /
