@@ -11,13 +11,21 @@ IMAGE=${DEMO_WORKLOAD_IMAGE:-nginx:alpine}
 APP=${DEMO_WORKLOAD_NAME:-demo-workload}
 CLIENT=${APP}-client
 
+if [ -t 1 ]; then
+	cmd_color=$(printf '\033[96m')
+	reset=$(printf '\033[0m')
+else
+	cmd_color=
+	reset=
+fi
+
 die() {
 	printf '%s: %s\n' "$PROG" "$*" >&2
 	exit 1
 }
 
 run() {
-	printf '$ %s\n' "$*"
+	printf '\n%s$ %s%s\n' "$cmd_color" "$*" "$reset"
 	"$@"
 }
 
