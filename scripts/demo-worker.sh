@@ -156,20 +156,22 @@ export KUBECONFIG
 
 run kubectl get nodes
 run kubectl get pods -A
-
 pause
-section "Prepare worker metadata"
+
+section "Prepare worker join token for metadata"
 need "$MINIVM"
 need ssh
 write_metadata
+pause
+
 if [ "$WORKER_NUMBER" = 1 ]; then
 	need yq
 	section "Meta data is served from $METADATA_URL"
 	run yq "$INSTANCE_METADATA_DIR/meta-data"
 	run yq "$INSTANCE_METADATA_DIR/user-data"
+	pause
 fi
 
-pause
 section "The worker is a boot artifact"
 cat <<'EOF'
 BOOTAA64.EFI
@@ -183,9 +185,9 @@ BOOTAA64.EFI
 +-----------------------------+
 EOF
 run ls -lh "$FIRMWARE"
+pause
 
 if [ "$WORKER_NUMBER" = 2 ] && ! [ -f "$DISK" ]; then
-	pause
 	section "Create disk image"
 	run qemu-img create "$DISK" 10G
 fi
@@ -195,8 +197,8 @@ if [ -f "$DISK" ]; then
 	section "Using disk image $DISK"
 	set -- -drive "if=virtio,file=$DISK"
 fi
-
 pause
+
 section "Boot the firmware image"
 pause "When the login prompt appears, exit QEMU with Ctrl-A X."
 env METADATA_URL="$METADATA_URL" DATASOURCE="ds=nocloud;s=$METADATA_URL" SSH_HOST_PORT="$SSH_HOST_PORT" ./scripts/fw-run.sh "$@"
